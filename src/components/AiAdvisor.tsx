@@ -6,6 +6,59 @@ interface Message {
   content: string;
 }
 
+// Simple Markdown parser for common formatting
+const renderMarkdown = (text: string) => {
+  // Split by double newlines first for better paragraph handling
+  const paragraphs = text.split(/\n\n+/);
+  
+  return paragraphs.map((para, pIdx) => {
+    // Handle headers (###, ##, #)
+    const headerMatch = para.match(/^(#{1,3})\s+(.+)$/);
+    if (headerMatch) {
+      const level = headerMatch[1].length;
+      const headerText = headerMatch[2];
+      const sizes = { 1: "text-lg", 2: "text-base", 3: "text-sm" };
+      return (
+        <div key={pIdx} className={`${sizes[level as keyof typeof sizes]} font-bold text-emerald-800 dark:text-emerald-300 mt-2`}>
+          {renderInlineMarkdown(headerText)}
+        </div>
+      );
+    }
+
+    // Handle bullet lists
+    if (para.startsWith("*") || para.startsWith("-")) {
+      const lines = para.split("\n");
+      return (
+        <ul key={pIdx} className="list-disc list-inside ml-2 space-y-1 text-slate-700 dark:text-slate-200">
+          {lines.filter(l => l.trim()).map((line, lIdx) => (
+            <li key={lIdx} className="leading-relaxed">
+              {renderInlineMarkdown(line.replace(/^[\*\-]\s+/, ""))}
+            </li>
+          ))}
+        </ul>
+      );
+    }
+
+    // Regular paragraph
+    return (
+      <p key={pIdx} className="leading-relaxed text-slate-700 dark:text-slate-200">
+        {renderInlineMarkdown(para)}
+      </p>
+    );
+  });
+};
+
+// Render inline markdown (bold, etc.)
+const renderInlineMarkdown = (text: string) => {
+  const parts = text.split(/(\*\*.*?\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return <strong key={idx} className="font-bold text-emerald-700 dark:text-emerald-300">{part.slice(2, -2)}</strong>;
+    }
+    return part;
+  });
+};
+
 export default function AiAdvisor() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
@@ -90,7 +143,7 @@ export default function AiAdvisor() {
       {/* Floating Chat Trigger Button */}
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-20 md:bottom-8 right-6 z-40 bg-emerald-700 hover:bg-emerald-650 text-white p-4 rounded-full shadow-2xl flex items-center gap-2 transition-transform active:scale-95 duration-200 group border border-emerald-500/20"
+        className="fixed bottom-20 md:bottom-8 right-6 z-40 bg-emerald-700 hover:bg-emerald-800 text-white p-4 rounded-full shadow-2xl flex items-center gap-2 transition-transform active:scale-95 duration-200 group border border-emerald-500/30"
       >
         <Sparkles className="animate-pulse-soft size-6" />
         <span className="max-w-0 overflow-hidden group-hover:max-w-xs transition-all duration-300 font-bold text-xs uppercase tracking-wider">
@@ -124,7 +177,7 @@ export default function AiAdvisor() {
 
             {/* Live Fact Banner */}
             <div className="bg-emerald-50 dark:bg-emerald-950/20 px-5 py-3 border-b border-emerald-200/30 text-xs text-emerald-800 dark:text-emerald-300 flex items-start gap-2.5">
-              <span className="material-symbols-outlined text-[16px] text-primary mt-0.5">wb_incandescent</span>
+              <span className="material-symbols-outlined text-[16px] text-emerald-700 dark:text-emerald-400 mt-0.5">wb_incandescent</span>
               <div className="flex-1">
                 <span className="font-bold">Eco Intel: </span>
                 {triviaLoading ? "Thinking..." : trivia}
@@ -132,7 +185,7 @@ export default function AiAdvisor() {
               <button 
                 onClick={fetchTrivia} 
                 disabled={triviaLoading}
-                className="p-1 hover:bg-emerald-100 rounded-md text-primary transition-colors disabled:opacity-50"
+                className="p-1 hover:bg-emerald-100 dark:hover:bg-emerald-900/30 rounded-md text-emerald-700 dark:text-emerald-400 transition-colors disabled:opacity-50"
                 title="Next Fact"
               >
                 <RefreshCw size={12} className={triviaLoading ? "animate-spin" : ""} />
@@ -140,7 +193,7 @@ export default function AiAdvisor() {
             </div>
 
             {/* Conversations Feed */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 font-sans text-xs md:text-[13px] text-slate-800">
+            <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs md:text-[13px]">
               {messages.map((m, idx) => (
                 <div 
                   key={idx}
@@ -148,24 +201,23 @@ export default function AiAdvisor() {
                 >
                   <div className={`max-w-[85%] rounded-2xl p-3.5 ${
                     m.role === "user" 
-                      ? "bg-primary text-white ml-6 rounded-tr-sm" 
-                      : "bg-slate-50 dark:bg-slate-900 border border-slate-200/40 mr-6 rounded-tl-sm text-slate-800"
+                      ? "bg-emerald-600 text-white ml-6 rounded-tr-sm" 
+                      : "bg-white dark:bg-slate-800 border border-emerald-200/50 dark:border-emerald-900/50 mr-6 rounded-tl-sm text-slate-700 dark:text-slate-200 shadow-sm"
                   }`}>
-                    {/* Render simplistic bold markers explicitly or parse basic Markdown */}
-                    <p className="whitespace-pre-wrap leading-relaxed">
-                      {m.content.split("**").map((part, i) => i % 2 === 1 ? <strong key={i} className="font-bold">{part}</strong> : part)}
-                    </p>
+                    <div className="space-y-2">
+                      {m.role === "advisor" ? renderMarkdown(m.content) : <p className="whitespace-pre-wrap leading-relaxed">{m.content}</p>}
+                    </div>
                   </div>
                 </div>
               ))}
               
               {loading && (
                 <div className="flex justify-start">
-                  <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200/40 rounded-2xl rounded-tl-sm p-4 mr-6 flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce"></span>
-                    <span className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce delay-100"></span>
-                    <span className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce delay-200"></span>
-                    <span className="text-xs text-slate-400 font-semibold ml-1">Analyzing footprint options...</span>
+                  <div className="bg-white dark:bg-slate-800 border border-emerald-200/50 dark:border-emerald-900/50 rounded-2xl rounded-tl-sm p-4 mr-6 flex items-center gap-2 shadow-sm">
+                    <span className="w-1.5 h-1.5 bg-emerald-600 rounded-full animate-bounce"></span>
+                    <span className="w-1.5 h-1.5 bg-emerald-600 rounded-full animate-bounce delay-100"></span>
+                    <span className="w-1.5 h-1.5 bg-emerald-600 rounded-full animate-bounce delay-200"></span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400 font-semibold ml-1">Analyzing footprint options...</span>
                   </div>
                 </div>
               )}
@@ -178,13 +230,13 @@ export default function AiAdvisor() {
               {/* Suggestions */}
               {messages.length < 4 && (
                 <div className="space-y-1.5">
-                  <p className="text-[10px] text-slate-400 font-extrabold uppercase tracking-wider">Suggested Questions</p>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 font-extrabold uppercase tracking-wider">Suggested Questions</p>
                   <div className="flex flex-wrap gap-1.5">
                     {suggestionChips.map((chip, idx) => (
                       <button
                         key={idx}
                         onClick={() => handleSendMessage(chip)}
-                        className="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-600 border border-slate-200/40 rounded-full transition-all text-left"
+                        className="px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-full transition-all text-left"
                       >
                         {chip}
                       </button>
@@ -206,12 +258,12 @@ export default function AiAdvisor() {
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   placeholder="Ask advisor a green question..."
-                  className="flex-1 py-3 px-4 text-xs font-medium border border-slate-200 rounded-full bg-slate-50 focus:bg-white focus:ring-1 focus:ring-primary text-slate-800"
+                  className="flex-1 py-3 px-4 text-xs font-medium border border-emerald-300 rounded-full bg-white dark:bg-slate-700 focus:bg-white dark:focus:bg-slate-600 focus:ring-1 focus:ring-emerald-500 text-slate-800 dark:text-white placeholder-slate-400 dark:placeholder-slate-400"
                 />
                 <button
                   type="submit"
                   disabled={loading || !inputText.trim()}
-                  className="p-3 bg-primary hover:bg-primary/90 text-white rounded-full transition-all disabled:opacity-40 disabled:pointer-events-none shadow-sm active:scale-95"
+                  className="p-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full transition-all disabled:opacity-40 disabled:pointer-events-none shadow-sm active:scale-95"
                 >
                   <Send size={14} />
                 </button>

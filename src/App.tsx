@@ -79,10 +79,10 @@ export default function App() {
   // Synchronize stats when active user/users structure is updated (e.g. login or admin point tweaks)
   React.useEffect(() => {
     if (user && user.role === "user") {
-      const activeUserRecord = users.find(u => u.email === user.email);
+      const activeUserRecord = users.find((u: RegisteredUser) => u.email === user.email);
       if (activeUserRecord) {
         if (stats.greenPoints !== activeUserRecord.greenPoints || stats.totalCarbonOffset !== activeUserRecord.carbonOffsetTons) {
-          setStats(prev => {
+          setStats((prev: UserStats) => {
             const targetPoints = 15000;
             let nextTierPercent = Math.min(100, Math.floor((activeUserRecord.greenPoints / targetPoints) * 100));
             let nextTierPointsNeeded = Math.max(0, targetPoints - activeUserRecord.greenPoints);
@@ -124,7 +124,7 @@ export default function App() {
       return;
     }
 
-    setStats(prev => ({
+    setStats((prev: UserStats) => ({
       ...prev,
       greenPoints: prev.greenPoints - pointsCost
     }));
@@ -172,7 +172,7 @@ export default function App() {
       nextTierPercent = Math.min(100, Math.floor((newGreenPoints / 30000) * 100));
     }
 
-    setStats(prev => ({
+    setStats((prev: UserStats) => ({
       ...prev,
       totalCarbonOffset: newTotalCarbonOffset,
       greenPoints: newGreenPoints,
@@ -184,7 +184,7 @@ export default function App() {
 
     // Save back to user record and trigger list updates
     if (user && user.role === "user") {
-      setUsers(prev => prev.map(u => {
+      setUsers((prev: RegisteredUser[]) => prev.map((u: RegisteredUser) => {
         if (u.email === user.email) {
           const updatedUser = {
             ...u,
@@ -213,11 +213,11 @@ export default function App() {
       status: "Processing"
     };
 
-    setPurchaseHistory(prev => [newHistoryEntry, ...prev]);
+    setPurchaseHistory((prev: PurchaseHistory[]) => [newHistoryEntry, ...prev]);
 
     // 3. Evaluate dynamically unlocking badges
-    setBadges(prevBadges => {
-      return prevBadges.map(badge => {
+    setBadges((prevBadges: Badge[]) => {
+      return prevBadges.map((badge: Badge) => {
         // Unlock Forest Guardian if point levels hit
         if (badge.id === "badge-4" && !badge.isUnlocked && newGreenPoints >= 15000) {
           return { ...badge, isUnlocked: true, unlockedAt: formattedDate };
@@ -238,7 +238,7 @@ export default function App() {
   // Handle order cancellation and roll back eco metrics
   const handleCancelOrder = (orderId: string) => {
     // 1. Find the target order
-    const targetOrder = purchaseHistory.find(item => item.id === orderId);
+    const targetOrder = purchaseHistory.find((item: PurchaseHistory) => item.id === orderId);
     if (!targetOrder || targetOrder.status === "Cancelled") return;
 
     // 2. Decrement carbon offset and points appropriately
@@ -263,7 +263,7 @@ export default function App() {
       sustainabilityLevel = "Leaf Protector";
     }
 
-    setStats(prev => ({
+    setStats((prev: UserStats) => ({
       ...prev,
       totalCarbonOffset: newTotalCarbonOffset,
       greenPoints: newGreenPoints,
@@ -275,7 +275,7 @@ export default function App() {
 
     // Update registered user stats
     if (user && user.role === "user") {
-      setUsers(prev => prev.map(u => {
+      setUsers((prev: RegisteredUser[]) => prev.map((u: RegisteredUser) => {
         if (u.email === user.email) {
           return {
             ...u,
@@ -289,7 +289,7 @@ export default function App() {
     }
 
     // 3. Mark in Purchase History
-    setPurchaseHistory(prev => prev.map(o => {
+    setPurchaseHistory((prev: PurchaseHistory[]) => prev.map((o: PurchaseHistory) => {
       if (o.id === orderId) {
         return { ...o, status: "Cancelled" };
       }
@@ -363,7 +363,7 @@ export default function App() {
             onAddProduct={async (newProd) => {
               try {
                 await registerProductToDb(newProd);
-                setProducts(prev => [newProd, ...prev]);
+                setProducts((prev: Product[]) => [newProd, ...prev]);
               } catch (err) {
                 console.error("Failed to save newly audited product to firestore:", err);
               }
@@ -371,7 +371,7 @@ export default function App() {
             onDeleteProduct={async (id) => {
               try {
                 await deleteProductFromDb(id);
-                setProducts(prev => prev.filter(p => p.id !== id));
+                setProducts((prev: Product[]) => prev.filter((p: Product) => p.id !== id));
               } catch (err) {
                 console.error("Failed to delete product from firestore:", err);
               }
